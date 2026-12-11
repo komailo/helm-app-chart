@@ -1,7 +1,7 @@
 apiVersion: v2
 name: meta-app-chart
 description: Placeholder meta chart that will orchestrate other app bundles
-version: 0.7.0
+version: 0.8.0
 type: application
 
 maintainers:
@@ -19,3 +19,6 @@ dependencies:
     repository: https://komailo.github.io/helm-charts
     condition: external-secrets-manager.enabled
     alias: esm
+  - name: sealed-secrets-manager
+    version: "0.1.0"
+    repository: https://komailo.github.io/helm-charts
