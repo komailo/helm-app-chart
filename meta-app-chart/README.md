@@ -10,3 +10,9 @@ This chart will eventually compose a collection of application bundles while sha
 - `resticBackup.checkJob` runs `restic check` on its own cadence.
 
 Each job inherits the same pod spec via the shared helper, so you only need to tweak schedules (or overrides like `backoffLimit`, `image`, etc.) per job. If a job (e.g., prune) omits a schedule, the helper assigns a placeholder `0 0 1 1 */30` cadence and marks the CronJob as suspended so it will not fire until you provide a real schedule.
+
+## Sealed Secrets values
+
+| Parameter | Type | Default | Description |
+| --- | --- | --- | --- |
+| `sealed-secrets-manager` | map | `{}` | Secret names mapped to keys and their [`kubeseal` ciphertext](https://github.com/komailo/helm-charts/tree/main/charts/sealed-secrets-manager). |
