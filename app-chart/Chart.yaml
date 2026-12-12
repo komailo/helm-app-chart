@@ -2,7 +2,7 @@ apiVersion: v2
 name: app-chart
 description: A Helm Chart for generating Kubernetes resources for app deployment
 type: application
-version: 3.0.1
+version: 4.0.0
 kubeVersion: ">= 1.29.0"
 
 maintainers:
@@ -12,11 +12,6 @@ sources:
   - https://github.com/komailo/helm-charts
 
 dependencies:
-  - name: external-secrets-manager
-    version: "2.0.0"
-    repository: https://komailo.github.io/helm-charts
-    condition: external-secrets-manager.enabled
-    alias: esm
   - name: mariadb
     version: "25.1.4"
     repository: oci://registry-1.docker.io/bitnamicharts

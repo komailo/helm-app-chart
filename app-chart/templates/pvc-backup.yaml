@@ -299,12 +299,23 @@ spec:
 {{- end }}
 
 {{- if $backupTracker.enabled }}
-{{- /* Expose only the External Secrets inputs we need for restic backups */}}
-{{- $clusterName := default $.Release.Namespace $.Values.clusterName }}
-{{- $subPathSecret := dict "name" "restic-backup" "remoteRefKey" (printf "/k8s-%s/restic-backup" $clusterName) }}
-{{- $externalValues := deepCopy .Values }}
-{{- $_ := set $externalValues "SubPathSecrets" (list $subPathSecret) }}
-{{- include "external-secret-manager.subpath" (dict "Values" $externalValues "Release" .Release "Chart" .Chart "Capabilities" .Capabilities) -}}
+{{- $encryptedData := default (dict) .Values.restic.encryptedData }}
+{{- range $key := list "repository" "password" }}
+{{- if not (index $encryptedData $key) }}
+{{- fail (printf "restic.encryptedData.%s is required when PVC backups are enabled" $key) }}
+{{- end }}
+{{- end }}
+---
+apiVersion: bitnami.com/v1alpha1
+kind: SealedSecret
+metadata:
+  name: restic-backup
+  namespace: {{ .Release.Namespace | quote }}
+  annotations:
+    sealedsecrets.bitnami.com/cluster-wide: "true"
+spec:
+  encryptedData:
+    {{- toYaml $encryptedData | nindent 4 }}
 {{- end }}
 
 {{- range $pvcName, $pvc := .Values.persistentVolumeClaims }}

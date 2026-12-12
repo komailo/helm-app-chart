@@ -15,4 +15,6 @@ Each job inherits the same pod spec via the shared helper, so you only need to t
 
 | Parameter | Type | Default | Description |
 | --- | --- | --- | --- |
-| `sealed-secrets-manager` | map | `{}` | Secret names mapped to keys and their [`kubeseal` ciphertext](https://github.com/komailo/helm-charts/tree/main/charts/sealed-secrets-manager). |
+| `sealed-secrets-manager` | map | `{}` | List of Secrets with names and [`kubeseal` ciphertext](https://github.com/komailo/helm-charts/tree/main/charts/sealed-secrets-manager). |
+
+Before upgrading to 2.0, migrate Secrets previously configured under `esm` to `sealed-secrets-manager.secrets` or provision them separately. Remove the old `esm` and secret store settings under `globals`.

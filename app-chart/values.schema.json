@@ -3,32 +3,6 @@
   "type": "object",
   "additionalProperties": true,
   "properties": {
-    "clusterName": {
-      "type": "string",
-      "description": "Optional identifier used when building names for shared backup secrets.",
-      "default": ""
-    },
-    "globals": {
-      "type": "object",
-      "properties": {
-        "secretStoreRefKind": {
-          "type": "string",
-          "description": "External Secrets store kind.",
-          "default": "ClusterSecretStore"
-        },
-        "secretStoreRefName": {
-          "type": "string",
-          "description": "External Secrets store name.",
-          "default": "aws-ssm-parameter-store-default"
-        },
-        "refreshInterval": {
-          "type": "string",
-          "description": "Refresh cadence for mirrored secrets.",
-          "default": "24h"
-        }
-      },
-      "additionalProperties": true
-    },
     "defaults": {
       "type": "object",
       "properties": {
@@ -166,48 +140,14 @@
       },
       "additionalProperties": true
     },
-    "esm": {
+    "restic": {
       "type": "object",
       "properties": {
-        "SimpleSecrets": {
-          "type": "array",
-          "items": {
-            "type": "object",
-            "properties": {
-              "name": { "type": "string" },
-              "dataSecretKey": { "type": "string" },
-              "remoteRefKey": { "type": "string" }
-            },
-            "required": ["name", "dataSecretKey", "remoteRefKey"],
-            "additionalProperties": true
-          },
-          "default": []
-        },
-        "SubPathSecrets": {
-          "type": "array",
-          "items": {
-            "type": "object",
-            "properties": {
-              "name": { "type": "string" },
-              "remoteRefKey": { "type": "string" }
-            },
-            "required": ["name", "remoteRefKey"],
-            "additionalProperties": false
-          },
-          "default": []
-        },
-        "JsonSecrets": {
-          "type": "array",
-          "items": {
-            "type": "object",
-            "properties": {
-              "name": { "type": "string" },
-              "remoteRefKey": { "type": "string" }
-            },
-            "required": ["name", "remoteRefKey"],
-            "additionalProperties": true
-          },
-          "default": []
+        "encryptedData": {
+          "type": "object",
+          "description": "Cluster-wide kubeseal ciphertext for the shared Restic Secret.",
+          "default": {},
+          "additionalProperties": { "type": "string", "minLength": 1 }
         }
       },
       "additionalProperties": true
@@ -759,18 +699,7 @@
       "type": ["object", "string"],
       "properties": {
         "name": { "type": "string" },
-        "remoteRefKey": { "type": "string" },
-        "secretStoreRefName": { "type": "string" },
-        "secretStoreRefKind": { "type": "string" },
-        "refreshInterval": { "type": "string" },
-        "secretKey": { "type": "string" },
-        "property": { "type": "string" },
-        "version": { "type": "string" },
-        "enabled": { "type": "boolean" },
-        "targetName": { "type": "string" },
-        "type": { "type": "string" },
-        "labels": { "type": "object" },
-        "annotations": { "type": "object" }
+        "enabled": { "type": "boolean" }
       },
       "additionalProperties": true
     },
