@@ -1,6 +1,10 @@
 # Helm App Charts
 
-This repository now bundles three sibling Helm charts so they can share the same helpers, CI pipeline, and release cadence.
+These three Helm charts share helpers and a release workflow.
+
+Make changes in [`komailo/mono` under `infra/helm-app-chart`](https://github.com/komailo/mono/tree/main/infra/helm-app-chart).
+Argo exports the directory to `komailo/helm-app-chart` `main`. The release
+workflow publishes `app-chart` and `meta-app-chart` to `oci://ghcr.io/komailo/helm`.
 
 | Chart                | Type        | Purpose                                                                                    |
 | -------------------- | ----------- | ------------------------------------------------------------------------------------------ |

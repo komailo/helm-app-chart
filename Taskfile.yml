@@ -3,33 +3,42 @@ version: "3"
 vars:
   VALUES_REPO: https://github.com/komailo/helm-values.git
   VALUES_DIR: .task-tmp/helm-values
-  VALUES_ROOT: "{{.VALUES_DIR}}/app-chart"
+  VALUES_ROOT:
+    sh: |
+      if [ -d ../helm-values/app-chart ]; then
+        printf '%s\n' ../helm-values/app-chart
+      else
+        printf '%s\n' '{{.VALUES_DIR}}/app-chart'
+      fi
   CHART_DIR: ./app-chart
+  BASE_REF: '{{.BASE_REF | default "origin/main"}}'
 
 silent: false
 
 tasks:
   test-values:
-    desc: Clone komail/helm-values and render this chart against every values file under app-chart
+    desc: Render this chart against the app-chart values files
     cmds:
-      - task: :clone-values
-      - task: :render-suite
+      - task: prepare-values
+      - task: render-suite
         vars: {OUT_ROOT: ".generated/app-charts", CHART_REF: "{{.CHART_DIR}}"}
 
   diff-values:
-    desc: Compare rendered manifests between origin/main and current workdir
+    desc: Compare rendered manifests between the base ref and current workdir
     cmds:
-      - task: :clone-values
+      - task: prepare-values
       - |
         set -euo pipefail
         TMP_BASE=".task-tmp/diff"
         rm -rf "$TMP_BASE"
         mkdir -p "$TMP_BASE/base" "$TMP_BASE/head"
-        git archive origin/main | tar -x -C "$TMP_BASE/base"
-        if [ -d "{{.CHART_DIR}}/charts" ]; then cp -r "{{.CHART_DIR}}/charts" "$TMP_BASE/base/app-chart/"; fi
-      - task: :render-suite
+        chart_prefix=$(git rev-parse --show-prefix)
+        repo_root=$(git rev-parse --show-toplevel)
+        git -C "$repo_root" archive "{{.BASE_REF}}${chart_prefix:+:${chart_prefix%/}}" |
+          tar -x -C "$TMP_BASE/base"
+      - task: render-suite
         vars: {OUT_ROOT: ".task-tmp/diff/base/out", CHART_REF: ".task-tmp/diff/base/app-chart"}
-      - task: :render-suite
+      - task: render-suite
         vars: {OUT_ROOT: ".task-tmp/diff/head/out", CHART_REF: "{{.CHART_DIR}}"}
       - |
         set -euo pipefail
@@ -47,17 +56,17 @@ tasks:
         kubescape scan framework all .generated/
 
 
-  ":clone-values":
+  prepare-values:
     internal: true
     status:
-      - test -d "{{.VALUES_DIR}}"
+      - test -d "{{.VALUES_ROOT}}"
     cmds:
       - |
         set -euo pipefail
         mkdir -p "$(dirname {{.VALUES_DIR}})"
         git clone --depth 1 "{{.VALUES_REPO}}" "{{.VALUES_DIR}}"
 
-  ":render-suite":
+  render-suite:
     internal: true
     cmds:
       - |
@@ -69,19 +78,20 @@ tasks:
         mkdir -p "{{.OUT_ROOT}}"
 
         # Ensure dependencies are available for the chart being rendered
-        (cd "{{.CHART_REF}}" && helm dependency update >/dev/null 2>&1 || true)
+        helm dependency update "{{.CHART_REF}}"
 
         for suite in "{{.VALUES_ROOT}}"/*; do
           if [ ! -d "$suite" ]; then continue; fi
           release="$(basename "$suite")"
-          has_yaml=$(ls "$suite"/*.yaml 2>/dev/null | wc -l)
-          if [ "$has_yaml" -eq 0 ]; then continue; fi
 
           for values in "$suite"/*.yaml; do
             [ -f "$values" ] || continue
             outDir="{{.OUT_ROOT}}/$release"
             mkdir -p "$outDir"
             outFile="$outDir/$(basename "$values")"
-            helm template "$release" "{{.CHART_REF}}" --namespace "$release" --values "$values" --debug > "$outFile" 2>/dev/null || rm -f "$outFile"
+            if ! helm template "$release" "{{.CHART_REF}}" --namespace "$release" --values "$values" > "$outFile" 2>/dev/null; then
+              printf 'Could not render %s with %s\n' "$values" '{{.CHART_REF}}' >&2
+              rm -f "$outFile"
+            fi
           done
         done

@@ -1,5 +1,9 @@
 # Repository Guidelines
 
+Make chart changes in `komailo/mono` under `infra/helm-app-chart`. Argo exports
+this subtree to the public release repository. Follow the
+[publishing guide](https://github.com/komailo/mono/blob/main/infra/argo-workflows/ott-production-1/helm-charts-publish/README.md#app-chart-setup).
+
 ## Project Structure & Current State
 
 The repo now ships three sibling charts:
@@ -31,7 +35,8 @@ helm template . --values values.yaml
 
 `helm lint` should pass before every commit. Use `helm template` (with any ad-hoc `values-<name>.yaml`) to verify rendering for new combinations, and finish with the dry-run upgrade command against the namespace you plan to target. Do not commit value files that contain secrets or personal overrides.
 
-You should also run `task diff-values` from the root of the repository to ensure no unintended changes were introduced, verifying backwards compatibility. If the command highlights any differences, ensure they are intentional and call them out as good defaults or intended changes.
+From the monorepo root, run `task infra:helm-app-chart:diff-values` to compare
+rendered manifests with `origin/main`. Review and explain any differences.
 
 ## Values Design & Coding Style
 
@@ -44,7 +49,10 @@ You should also run `task diff-values` from the root of the repository to ensure
 
 ## Testing & Review Expectations
 
-Treat `helm lint`, `helm template .` (run from inside the target chart directory), and `task diff-values` (run from the repository root) as the minimum test. Augment with `helm template` runs that cover ingress enabled and disabled paths, multiple port definitions, and namespace creation. The `task diff-values` command is critical to guarantee backwards compatibility and catch any unintended regressions across all environments. Before requesting review, capture the exact commands you ran along with any rendered manifest snippets that illustrate behavioral changes (new ports, hosts, TLS blocks, etc.). If `task diff-values` yields any output, it must be noted as an intentional change.
+Use `helm lint` and `helm template .` from inside the target chart directory.
+Run the manifest comparison from the monorepo root. Add render checks for the
+features you change. Record the commands and explain intentional manifest
+changes in the pull request.
 
 ## Commit & Pull Request Guidelines
 
