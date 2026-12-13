@@ -305,17 +305,15 @@ spec:
 {{- fail (printf "restic.encryptedData.%s is required when PVC backups are enabled" $key) }}
 {{- end }}
 {{- end }}
----
-apiVersion: bitnami.com/v1alpha1
-kind: SealedSecret
-metadata:
-  name: restic-backup
-  namespace: {{ .Release.Namespace | quote }}
-  annotations:
-    sealedsecrets.bitnami.com/cluster-wide: "true"
-spec:
-  encryptedData:
-    {{- toYaml $encryptedData | nindent 4 }}
+{{- $namespace := .Release.Namespace }}
+{{- $manager := default (dict) (index .Values "sealed-secrets-manager") }}
+{{- range $manager.secrets }}
+{{- if and (eq .name "restic-backup") (eq (default $namespace .namespace) $namespace) }}
+{{- fail (printf "sealed-secrets-manager.secrets: %s/restic-backup is already rendered from restic.encryptedData when PVC backups are enabled" $namespace) }}
+{{- end }}
+{{- end }}
+{{- $entry := dict "name" "restic-backup" "encryptedData" $encryptedData "annotations" (dict "sealedsecrets.bitnami.com/cluster-wide" "true") }}
+{{- include "sealed-secrets-manager.render" (dict "secrets" (list $entry) "releaseNamespace" $namespace) }}
 {{- end }}
 
 {{- range $pvcName, $pvc := .Values.persistentVolumeClaims }}

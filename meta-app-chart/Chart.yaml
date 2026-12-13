@@ -15,5 +15,5 @@ dependencies:
     version: ">=0.0.0"
     repository: file://../library-app-chart
   - name: sealed-secrets-manager
-    version: "0.2.0"
+    version: "0.3.0"
     repository: https://komailo.github.io/helm-charts

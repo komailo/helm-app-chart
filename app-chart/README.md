@@ -332,7 +332,7 @@ kubectl create secret generic restic-backup --dry-run=client \
   kubeseal --scope cluster-wide --cert sealed-secrets.pem --format yaml
 ```
 
-The chart requires `repository` and `password` when any PVC enables backups. Optional keys from the existing Secret, such as `ssh_private_key`, `ssh_known_hosts`, or other repository credentials, can be sealed and copied into the same map. The chart renders a single `restic-backup` SealedSecret per release when backups are enabled. The Sealed Secrets controller creates the corresponding Secret in the release namespace. Use one release with PVC backups per namespace because the jobs share that Secret name.
+The chart requires `repository` and `password` when any PVC enables backups. Optional keys from the existing Secret, such as `ssh_private_key`, `ssh_known_hosts`, or other repository credentials, can be sealed and copied into the same map. When backups are enabled, `restic.encryptedData` supplies the single `restic-backup` SealedSecret in the release namespace. A second entry for that name and namespace in `sealed-secrets-manager.secrets` causes a render error. Use one release with PVC backups per namespace because the jobs share that Secret name.
 
 ### Private Repository Pull Secrets (`imagePullSecrets`)
 
