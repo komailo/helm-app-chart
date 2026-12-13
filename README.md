@@ -18,26 +18,5 @@ The application charts declare the library dependency using a relative `file://.
 
 ## Configuration & Feature Flags
 
-### Private Repository Pull Secrets (`imagePullSecrets`)
-
-The chart supports pulling container images from private registries (GHCR, Docker Hub, AWS ECR, private registries) by reusing the built-in `esm` (External Secrets Manager) subchart and AWS Parameter Store:
-
-- **Secret Creation with `esm`**: Define secrets under `esm.SimpleSecrets` with `dataSecretKey: .dockerconfigjson` pointing to your AWS Parameter Store path (`remoteRefKey`).
-- **Reusable Global / Default Wiring**: Define `imagePullSecrets` at the root or under `defaults.imagePullSecrets` to automatically wire the pull secret into all `Deployments`, `CronJobs`, and backup jobs.
-- **Per-App Overrides**: Specify `apps.<name>.imagePullSecrets` to attach dedicated pull secrets to specific workloads.
-- **Existing Secret Support**: Reference existing Kubernetes Secret names directly in `imagePullSecrets`.
-
-Example:
-
-```yaml
-esm:
-  SimpleSecrets:
-    - name: ghcr-pull-secret
-      dataSecretKey: .dockerconfigjson
-      remoteRefKey: /k8s-cluster/pull-secrets/ghcr
-
-imagePullSecrets:
-  - ghcr-pull-secret
-```
-
-
+- [Shared Restic credentials and upgrade steps](app-chart/README.md#shared-restic-credentials)
+- [Private repository pull secrets](app-chart/README.md#private-repository-pull-secrets-imagepullsecrets)

@@ -47,8 +47,8 @@ The workflow uses `${{ secrets.GITHUB_TOKEN }}` with `packages: write` permissio
 | `apps`                   | object map | Map of app name → configuration. Each entry renders a Deployment, Service, and optional Ingress.   | `{}`    |
 | `configMaps`             | object map | Shared ConfigMaps rendered once and mounted into workloads via `apps.<name>.configMounts`.         | `{}`    |
 | `cronJobs`               | object map | Map of CronJob name → configuration. Each entry renders a single-container CronJob.                | `{}`    |
-| `imagePullSecrets`       | map/array  | Shared image pull secrets or ExternalSecrets from AWS Parameter Store applied to all workloads.    | `{}`    |
-| `sealed-secrets-manager` | map | Secret names mapped to keys and their [`kubeseal` ciphertext](https://github.com/komailo/helm-charts/tree/main/charts/sealed-secrets-manager). | `{}` |
+| `imagePullSecrets`       | map/array  | Shared image pull Secret names applied to all workloads.                                           | `[]`    |
+| `sealed-secrets-manager` | map | List of Secrets with names and [`kubeseal` ciphertext](https://github.com/komailo/helm-charts/tree/main/charts/sealed-secrets-manager). | `{}` |
 | `namespace.enabled`      | bool       | When `true`, renders `templates/namespace.yaml` so Helm creates the target namespace.              | `false` |
 | `persistentVolumeClaims` | object map | Map of PVC name → spec. Renders both `PersistentVolumeClaim` objects and optional backup CronJobs. | `{}`    |
 
@@ -276,7 +276,7 @@ Every entry under `persistentVolumeClaims` renders a PVC from `templates/pvc.yam
 | `hostPath`         | string | Optional. Local path on the host to mount. When set, an associated `PersistentVolume` is created automatically.                                  | unset           |
 | `accessMode`       | string | Optional. Access mode for the PV and PVC.                                                                                                        | `ReadWriteOnce` |
 | `reclaimPolicy`    | string | Optional. Reclaim policy for the automatically created PV (only applies when `hostPath` is set).                                                 | `Retain`        |
-| `backup.enabled`   | bool   | When `true`, also renders `templates/pvc-backup.yaml`, which provisions Restic CronJobs + Secret per PVC.                                         | `false`         |
+| `backup.enabled`   | bool   | When `true`, renders Restic CronJobs for the PVC and enables the shared Restic SealedSecret.                                         | `false`         |
 | `backup.schedule`  | string | Optional Cron expression for the snapshot job. Falls back to `defaults.backup.schedule`.                                                         | `*/30 * * * *`  |
 | `backup.housekeepingSchedule` | string | Optional Cron expression for the housekeeping job. Falls back to `defaults.backup.housekeepingSchedule`.                                    | `@daily`        |
 | `backup.pruningPolicy` | object | Optional overrides to the Retention policy used by the housekeeping job.                                                                       | see values      |
@@ -285,7 +285,7 @@ When backups are enabled:
 
 - One CronJob handles snapshots (default every 30 minutes) using `restic/restic`, backing up `/data` (the mounted PVC).
 - A second CronJob runs housekeeping once per day (default `@daily`) to prune old snapshots (`restic forget --prune`) and verify repository integrity (`restic check`).
-- Secrets referenced inside the backup template rely on external secret injection (see the `<path:...>` placeholders). Update those secret references to match your vault or secret store if needed.
+- A suspended restore CronJob can be used to start a manual restore. All three jobs use the `restic-backup` Secret in the release namespace.
 
 Example:
 
@@ -306,60 +306,55 @@ apps:
           claimName: uptime-kuma-data
 ```
 
-### Private Repository Pull Secrets (`imagePullSecrets`)
+#### Shared Restic credentials
 
-The chart provides intent-driven support for private container registries (Docker Hub, GitHub Container Registry `ghcr.io`, AWS ECR, etc.) by reusing the `esm` (External Secrets Manager) subchart to pull `.dockerconfigjson` secrets from AWS Parameter Store.
-
-#### Secret Creation with `esm`
-Define private repository credentials under `esm.SimpleSecrets` with `dataSecretKey: .dockerconfigjson` pointing to your AWS Parameter Store path (`remoteRefKey`). The `esm` subchart provisions the corresponding `ExternalSecret`.
+Put the encrypted credentials in `.common-<cluster-name>.yaml` and load the target cluster's file before each app's values file:
 
 ```yaml
-esm:
-  SimpleSecrets:
-    - name: ghcr-pull-secret
-      dataSecretKey: .dockerconfigjson
-      remoteRefKey: /my-cluster/pull-secrets/ghcr
+# .common-ott-production-1.yaml
+restic:
+  encryptedData:
+    repository: "Ag..."
+    password: "Ag..."
+    # ssh_private_key: "Ag..."
+    # ssh_known_hosts: "Ag..."
 ```
 
-#### Reusability & Automatic Wiring Across Workloads
-- **Global / Default Level**: Secrets listed under root `imagePullSecrets` or `defaults.imagePullSecrets` are automatically attached to **all** Deployments, CronJobs, and backup jobs rendered by the chart.
-- **Per-App Level**: Specify `apps.<name>.imagePullSecrets` to attach app-specific pull secrets.
-- **Existing Secrets**: Reference existing Kubernetes Secret names directly in `imagePullSecrets`.
+```sh
+helm template my-app . --namespace my-app -f .common-ott-production-1.yaml -f my-app.yaml
+```
 
-#### Examples
+Seal every value using the target cluster's Sealed Secrets public certificate and `--scope cluster-wide`. Copy the entries from `spec.encryptedData` into `restic.encryptedData`. Cluster-wide ciphertext can be unsealed under any name or namespace on the target cluster. Use credentials intended to be shared across those namespaces, and seal a separate file with each cluster's certificate.
 
-**1. Reusable pull secret applied to all workloads:**
+```sh
+kubectl create secret generic restic-backup --dry-run=client \
+  --from-file=repository=/path/to/repository --from-file=password=/path/to/password -o yaml |
+  kubeseal --scope cluster-wide --cert sealed-secrets.pem --format yaml
+```
+
+The chart requires `repository` and `password` when any PVC enables backups. Optional keys from the existing Secret, such as `ssh_private_key`, `ssh_known_hosts`, or other repository credentials, can be sealed and copied into the same map. When backups are enabled, `restic.encryptedData` supplies the single `restic-backup` SealedSecret in the release namespace. A second entry for that name and namespace in `sealed-secrets-manager.secrets` causes a render error. Use one release with PVC backups per namespace because the jobs share that Secret name.
+
+### Private Repository Pull Secrets (`imagePullSecrets`)
+
+Reference a Secret of type `kubernetes.io/dockerconfigjson` in the release namespace. To create it from encrypted values, use `sealed-secrets-manager.secrets` and seal the `.dockerconfigjson` key for the Secret name and release namespace.
+
 ```yaml
-esm:
-  SimpleSecrets:
+sealed-secrets-manager:
+  secrets:
     - name: ghcr-pull-secret
-      dataSecretKey: .dockerconfigjson
-      remoteRefKey: /k8s-production/pull-secrets/ghcr
+      encryptedData:
+        .dockerconfigjson: "Ag..."
+      template:
+        type: kubernetes.io/dockerconfigjson
 
 imagePullSecrets:
   - ghcr-pull-secret
-
-apps:
-  my-app:
-    image:
-      repository: ghcr.io/my-org/my-app
-      tag: v1.0.0
 ```
 
-**2. App-specific pull secret:**
-```yaml
-esm:
-  SimpleSecrets:
-    - name: ecr-pull-secret
-      dataSecretKey: .dockerconfigjson
-      remoteRefKey: /k8s-production/pull-secrets/ecr
+Root or `defaults.imagePullSecrets` entries apply to all Deployments, CronJobs, and Restic jobs. Use `apps.<name>.imagePullSecrets` to add pull secrets to a specific app.
 
-apps:
-  private-app:
-    image:
-      repository: 123456789.dkr.ecr.us-east-1.amazonaws.com/private-app
-    imagePullSecrets:
-      - ecr-pull-secret
-```
+### Upgrading to 4.0
 
+Before upgrading, install the Sealed Secrets controller and CRD, migrate Secrets previously configured under `esm` to `sealed-secrets-manager.secrets` or provision them separately, and add the shared Restic ciphertext for releases with backups enabled. Remove the old `esm` and `clusterName` settings and the secret store settings under `globals`.
 
+Coordinate removal of the old ExternalSecrets with creation of their replacements. If retaining an existing Secret during the handoff, release it from External Secrets ownership and annotate it with `sealedsecrets.bitnami.com/managed: "true"` for the Sealed Secrets controller to adopt. Confirm the replacement SealedSecrets have a `Synced` condition before resuming jobs or workloads that use them.

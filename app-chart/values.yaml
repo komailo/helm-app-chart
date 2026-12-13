@@ -1,13 +1,6 @@
 # Default values for the app chart.
 # This file is lightweight on purpose—copy examples from the README or `test-values.yaml`.
 
-# -- Global configuration shared by helper subcharts (e.g., External Secrets Manager).
-globals:
-  # External Secrets Manager configuration that are redeclared as we use library chart
-  secretStoreRefKind: ClusterSecretStore
-  secretStoreRefName: aws-ssm-parameter-store-default
-  refreshInterval: 24h
-
 # -- Opinionated defaults reused by other features and this chart. It also acts as a global configuration.
 defaults:
   backup:
@@ -61,9 +54,6 @@ defaults:
   # -- Default image pull secrets applied to all workloads (Deployments and CronJobs).
   imagePullSecrets: []
   #   - ghcr-pull-secret
-
-# -- Optional cluster identifier used when building paths for shared backup secrets.
-clusterName: ""
 
 # -- Create the target namespace as part of the release (disabled by default).
 namespace:
@@ -220,7 +210,7 @@ persistentVolumeClaims:
   #   storage: 10Gi
 
 # -- List or map of image pull secrets for private repositories applied to Deployments and CronJobs by default.
-# Secrets can be created via `esm.SimpleSecrets` (from AWS Parameter Store) or pre-exist in Kubernetes.
+# Use Secrets in the release namespace, including those created by `sealed-secrets-manager`.
 imagePullSecrets:
   []
   # - ghcr-pull-secret
@@ -234,18 +224,8 @@ mariadb:
 
 # -- Restic configuration
 restic:
+  # -- Cluster-wide kubeseal ciphertext shared by PVC backup, housekeeping, and restore jobs.
+  encryptedData: {}
   image:
     repository: restic/restic
     tag: 0.20.0@sha256:93999df80d4ac6cb148e82d2ef1fe6a81996f17ff535e772723538211b31555a
-
-esm:
-  {}
-  # SimpleSecrets:
-  #   - name: ghcr-pull-secret
-  #     dataSecretKey: .dockerconfigjson
-  #     remoteRefKey: /my-cluster/pull-secrets/ghcr
-  # SubPathSecrets:
-  #   - name: mariadb-credentials
-  #     remoteRefKey: /my-cluster/phpipam/mariadb-credentials
-  #   - name: app-secrets
-  #     remoteRefKey: /my-cluster/phpipam/app
