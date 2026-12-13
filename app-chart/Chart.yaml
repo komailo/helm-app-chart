@@ -13,7 +13,7 @@ sources:
 
 dependencies:
   - name: mariadb
-    version: "25.1.4"
+    version: "28.1.11"
     repository: oci://registry-1.docker.io/bitnamicharts
     condition: mariadb.enabled
   - name: library-app-chart
