@@ -86,10 +86,27 @@ tasks:
 
           for values in "$suite"/*.yaml; do
             [ -f "$values" ] || continue
+            filename=$(basename "$values")
+            set --
+            if [ -f "$suite/.common.yaml" ]; then
+              set -- "$@" --values "$suite/.common.yaml"
+            fi
+            case "$filename" in
+              cluster-*.yaml|-cluster-*.yaml)
+                cluster=${filename#-}
+                cluster=${cluster#cluster-}
+                cluster=${cluster%.yaml}
+                common="{{.VALUES_ROOT}}/.common-$cluster.yaml"
+                if [ -f "$common" ]; then
+                  set -- "$@" --values "$common"
+                fi
+                set -- "$@" --set-string "clusterName=$cluster"
+                ;;
+            esac
             outDir="{{.OUT_ROOT}}/$release"
             mkdir -p "$outDir"
-            outFile="$outDir/$(basename "$values")"
-            if ! helm template "$release" "{{.CHART_REF}}" --namespace "$release" --values "$values" > "$outFile" 2>/dev/null; then
+            outFile="$outDir/$filename"
+            if ! helm template "$release" "{{.CHART_REF}}" --namespace "$release" "$@" --values "$values" > "$outFile" 2>/dev/null; then
               printf 'Could not render %s with %s\n' "$values" '{{.CHART_REF}}' >&2
               rm -f "$outFile"
             fi
