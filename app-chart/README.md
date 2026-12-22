@@ -46,11 +46,27 @@ The workflow uses `${{ secrets.GITHUB_TOKEN }}` with `packages: write` permissio
 | ------------------------ | ---------- | -------------------------------------------------------------------------------------------------- | ------- |
 | `apps`                   | object map | Map of app name → configuration. Each entry renders a Deployment, Service, and optional Ingress.   | `{}`    |
 | `configMaps`             | object map | Shared ConfigMaps rendered once and mounted into workloads via `apps.<name>.configMounts`.         | `{}`    |
+| `extraManifests`         | list       | Additional Kubernetes objects rendered as supplied.                                                 | `[]`    |
 | `cronJobs`               | object map | Map of CronJob name → configuration. Each entry renders a single-container CronJob.                | `{}`    |
 | `imagePullSecrets`       | map/array  | Shared image pull Secret names applied to all workloads.                                           | `[]`    |
 | `sealed-secrets-manager` | map | List of Secrets with names and [`kubeseal` ciphertext](https://github.com/komailo/helm-charts/tree/main/charts/sealed-secrets-manager). | `{}` |
 | `namespace.enabled`      | bool       | When `true`, renders `templates/namespace.yaml` so Helm creates the target namespace.              | `false` |
 | `persistentVolumeClaims` | object map | Map of PVC name → spec. Renders both `PersistentVolumeClaim` objects and optional backup CronJobs. | `{}`    |
+
+### `extraManifests`
+
+Use this list for Kubernetes resources that the chart does not generate.
+Each entry is a complete Kubernetes object. Set `metadata.namespace` when the object requires a namespace other than the release namespace.
+
+```yaml
+extraManifests:
+  - apiVersion: v1
+    kind: ConfigMap
+    metadata:
+      name: example-settings
+    data:
+      mode: example
+```
 
 ### `apps.<name>` object
 

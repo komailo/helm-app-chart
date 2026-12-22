@@ -59,6 +59,9 @@ defaults:
 namespace:
   enabled: false
 
+# -- Additional Kubernetes objects to render as supplied.
+extraManifests: []
+
 # -- Global configuration for Network Policies across the entire namespace.
 networkPolicy:
   # -- Enable or disable the creation of NetworkPolicies.

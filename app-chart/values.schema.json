@@ -69,6 +69,12 @@
       },
       "additionalProperties": false
     },
+    "extraManifests": {
+      "type": "array",
+      "description": "Additional Kubernetes objects to render as supplied.",
+      "default": [],
+      "items": { "type": "object" }
+    },
     "networkPolicy": {
       "type": "object",
       "properties": {
