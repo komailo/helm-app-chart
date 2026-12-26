@@ -16,6 +16,16 @@ vars:
 silent: false
 
 tasks:
+  ci:
+    desc: Lint, validate and compare the app chart with main
+    cmds:
+      - |
+        set -eu
+        if [ "${GITHUB_ACTIONS:-}" = true ]; then
+          git fetch --depth=1 origin main:refs/remotes/origin/main
+        fi
+      - task: diff-values
+
   test-values:
     desc: Render this chart against the app-chart values files
     cmds:
@@ -32,18 +42,43 @@ tasks:
         TMP_BASE=".task-tmp/diff"
         rm -rf "$TMP_BASE"
         mkdir -p "$TMP_BASE/base" "$TMP_BASE/head"
-        chart_prefix=$(git rev-parse --show-prefix)
-        repo_root=$(git rev-parse --show-toplevel)
-        git -C "$repo_root" archive "{{.BASE_REF}}${chart_prefix:+:${chart_prefix%/}}" |
-          tar -x -C "$TMP_BASE/base"
-      - task: render-suite
-        vars: {OUT_ROOT: ".task-tmp/diff/base/out", CHART_REF: ".task-tmp/diff/base/app-chart"}
       - task: render-suite
         vars: {OUT_ROOT: ".task-tmp/diff/head/out", CHART_REF: "{{.CHART_DIR}}"}
       - |
         set -euo pipefail
-        echo "==> Comparing manifests..."
-        diff -uNr ".task-tmp/diff/base/out" ".task-tmp/diff/head/out" || true
+        chart_prefix=$(git rev-parse --show-prefix)
+        repo_root=$(git rev-parse --show-toplevel)
+        git -C "$repo_root" archive "{{.BASE_REF}}${chart_prefix:+:${chart_prefix%/}}" |
+          tar -x -C .task-tmp/diff/base
+      - task: render-suite
+        vars: {OUT_ROOT: ".task-tmp/diff/base/out", CHART_REF: ".task-tmp/diff/base/app-chart"}
+      - |
+        set -euo pipefail
+        cd .task-tmp/diff
+        status=0
+        git diff --no-index --no-color --no-ext-diff --no-textconv -- base/out head/out > manifests.diff || status=$?
+        if [ "$status" -gt 1 ]; then exit "$status"; fi
+        if [ "$status" -eq 0 ]; then
+          echo "No manifest changes against {{.BASE_REF}}."
+          if [ -n "${GITHUB_STEP_SUMMARY:-}" ]; then
+            echo "No manifest changes against {{.BASE_REF}}." >> "$GITHUB_STEP_SUMMARY"
+          fi
+          exit 0
+        fi
+        if [ -n "${GITHUB_OUTPUT:-}" ]; then
+          echo "changed=true" >> "$GITHUB_OUTPUT"
+        fi
+        cat manifests.diff
+        if [ -n "${GITHUB_STEP_SUMMARY:-}" ]; then
+          echo "::warning::Rendered manifests changed. Review the manifest diff before merging."
+          {
+            echo "### Rendered manifests changed"
+            echo "Review the full patch in the **manifest-diff** artifact."
+            echo '~~~text'
+            git diff --no-index --no-color --stat -- base/out head/out || test "$?" -eq 1
+            echo '~~~'
+          } >> "$GITHUB_STEP_SUMMARY"
+        fi
 
   scan:
     desc: Scan rendered manifests in .generated folder using kubescape
@@ -78,7 +113,16 @@ tasks:
         mkdir -p "{{.OUT_ROOT}}"
 
         # Ensure dependencies are available for the chart being rendered
+        config=$(mktemp -d)
+        trap 'rm -rf "$config"' EXIT
+        export HELM_REPOSITORY_CONFIG="$config/repositories.yaml"
+        export HELM_REPOSITORY_CACHE="$config/cache"
+        helm repo add komailo https://komailo.github.io/helm-charts
         helm dependency update "{{.CHART_REF}}"
+        helm lint "{{.CHART_REF}}" --kube-version 1.29.0
+        helm template "{{.CHART_REF}}" > /dev/null
+
+        count=0
 
         for suite in "{{.VALUES_ROOT}}"/*; do
           if [ ! -d "$suite" ]; then continue; fi
@@ -86,6 +130,7 @@ tasks:
 
           for values in "$suite"/*.yaml; do
             [ -f "$values" ] || continue
+            count=$((count + 1))
             filename=$(basename "$values")
             set --
             if [ -f "$suite/.common.yaml" ]; then
@@ -106,9 +151,15 @@ tasks:
             outDir="{{.OUT_ROOT}}/$release"
             mkdir -p "$outDir"
             outFile="$outDir/$filename"
-            if ! helm template "$release" "{{.CHART_REF}}" --namespace "$release" "$@" --values "$values" > "$outFile" 2>/dev/null; then
+            if ! helm template "$release" "{{.CHART_REF}}" --namespace "$release" "$@" --values "$values" > "$outFile"; then
               printf 'Could not render %s with %s\n' "$values" '{{.CHART_REF}}' >&2
               rm -f "$outFile"
+              exit 1
             fi
           done
         done
+        if [ "$count" -eq 0 ]; then
+          echo "No values files found under {{.VALUES_ROOT}}" >&2
+          exit 1
+        fi
+        echo "Rendered $count values files with {{.CHART_REF}}."
