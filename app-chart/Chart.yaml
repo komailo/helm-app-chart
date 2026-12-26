@@ -12,10 +12,6 @@ sources:
   - https://github.com/komailo/helm-charts
 
 dependencies:
-  - name: mariadb
-    version: "25.1.4"
-    repository: oci://registry-1.docker.io/bitnamicharts
-    condition: mariadb.enabled
   - name: library-app-chart
     version: ">=0.0.0"
     repository: file://../library-app-chart
