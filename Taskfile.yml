@@ -1,23 +1,28 @@
 version: "3"
 
-vars:
-  BASE_REF: '{{.BASE_REF | default "origin/main"}}'
+includes:
+  charts:
+    taskfile: ../helm-charts/Taskfile.yml
+    dir: ../helm-charts
+    internal: true
 
 tasks:
   ci:
-    desc: Check app-chart and meta-app-chart against the base revision
+    desc: Compare app and meta manifests from two Git commits
     cmds:
       - task: diff-values
 
   diff-values:
-    desc: Validate charts and compare rendered manifests with the base revision
+    desc: Compare manifests from BASE_REF and HEAD_REF
     cmds:
-      - python3 ../helm-ci.py helm-app-chart --base "{{.BASE_REF}}"
+      - task: charts:compare
+        vars: {FAMILY: app}
 
   test-values:
-    desc: Render all matching values with the current charts
+    desc: Render app and meta charts with the current values
     cmds:
-      - python3 ../helm-ci.py helm-app-chart
+      - task: charts:render
+        vars: {FAMILY: app, SOURCE: "..", OUT: "../helm-app-chart/.generated", CACHE: ".task-tmp/helm"}
 
   scan:
     desc: Scan rendered manifests in .generated folder using kubescape
