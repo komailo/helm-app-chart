@@ -2,7 +2,7 @@
 
 These three Helm charts share helpers and a release workflow.
 
-Make changes in [`komailo/mono` under `infra/helm-app-chart`](https://github.com/komailo/mono/tree/main/infra/helm-app-chart).
+Make changes in [`komailo/mono` under `infra/helm/app-charts`](https://github.com/komailo/mono/tree/main/infra/helm/app-charts).
 Argo exports the directory to `komailo/helm-app-chart` `main`. The release
 workflow publishes `app-chart` and `meta-app-chart` to `oci://ghcr.io/komailo/helm`.
 

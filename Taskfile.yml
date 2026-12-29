@@ -22,7 +22,7 @@ tasks:
     desc: Render app and meta charts with the current values
     cmds:
       - task: charts:render
-        vars: {FAMILY: app, SOURCE: "..", OUT: "../helm-app-chart/.generated", CACHE: ".task-tmp/helm"}
+        vars: {FAMILY: app, SOURCE: "..", OUT: "../app-charts/.generated", CACHE: ".task-tmp/helm"}
 
   scan:
     desc: Scan rendered manifests in .generated folder using kubescape
