@@ -2,8 +2,8 @@ version: "3"
 
 includes:
   charts:
-    taskfile: ../helm-charts/Taskfile.yml
-    dir: ../helm-charts
+    taskfile: ../charts/Taskfile.yml
+    dir: ../charts
     internal: true
 
 tasks:
